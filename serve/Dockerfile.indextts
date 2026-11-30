@@ -1,0 +1,114 @@
+# vox-tts: the API plus an IndexTTS-2.5 runtime, in one image.
+#
+# Published as ghcr.io/brandons209/vox-tts; docker-compose.yaml pulls it. To
+# build it yourself the context is the REPO ROOT, not this directory:
+#   docker build -f serve/Dockerfile.indextts -t vox-tts .
+#
+# torch is pinned to the minor the engine asks for, so nothing else can share
+# this image. One container is enough: the server retargets between every bundle
+# of its engine.
+#
+# Weights are never baked in: 11 GB of IndexTTS checkpoints and the model
+# bundles are bind-mounted, and `vox-serve fetch` fills the checkpoint mount
+# once. See docker-compose.yaml.
+
+ARG PYTHON_VERSION=3.10
+
+# --- builder ---------------------------------------------------------------
+FROM python:${PYTHON_VERSION}-slim AS builder
+
+# WeTextProcessing pulls pynini, which builds OpenFst from source; numba and
+# descript-audiotools also want a compiler. The runtime stage does not.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake git pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
+    PIP_NO_CACHE_DIR=1
+RUN python -m venv "$VIRTUAL_ENV"
+
+# torch first and on its own: largest layer, least likely to change. Pinned to
+# what index-tts declares (`torch==2.8.*`) so its own resolve is a no-op here:
+# an unpinned install would take PyPI's newest CUDA build and then disagree with
+# torchaudio at the ABI boundary.
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu128
+ARG TORCH_VERSION=2.8.0
+RUN pip install \
+        --index-url ${TORCH_INDEX} \
+        --extra-index-url https://pypi.org/simple \
+        "torch==${TORCH_VERSION}" "torchaudio==${TORCH_VERSION}"
+
+# Pinned: index-tts cuts no releases for the 2.5 weights, and a moving main
+# would silently change the model's behaviour. Bump deliberately and re-gate.
+ARG IDX_REPO=https://github.com/index-tts/index-tts.git
+ARG IDX_COMMIT=4f8792f
+RUN git clone --filter=blob:none "$IDX_REPO" /opt/index-tts \
+    && git -C /opt/index-tts checkout --detach "$IDX_COMMIT" \
+    && rm -rf /opt/index-tts/.git
+
+RUN pip install /opt/index-tts
+
+COPY serve /src/serve
+RUN pip install "/src/serve[api,indextts]"
+
+# g2p_en needs these and English is the whole point of this voice. Baked in so
+# the service starts with no network, and because a lazy first-request download
+# would land inside the first synthesis.
+ENV NLTK_DATA=/usr/local/share/nltk_data
+RUN python -m nltk.downloader -d ${NLTK_DATA} \
+        averaged_perceptron_tagger averaged_perceptron_tagger_eng cmudict
+
+# WeTextProcessing compiles its Chinese tagger to an FST on first use, ~7 s,
+# into the engine tree. Doing it here bakes the result into the image instead of
+# paying it on every container start. The English side ships prebuilt.
+RUN cd /opt/index-tts && python -c \
+        "from indextts.utils.front import TextNormalizer; TextNormalizer(enable_glossary=True).load()"
+
+# --- runtime ---------------------------------------------------------------
+FROM python:${PYTHON_VERSION}-slim AS runtime
+
+ARG PYTHON_VERSION
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ffmpeg libsndfile1 curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /opt/index-tts /opt/index-tts
+COPY --from=builder /usr/local/share/nltk_data /usr/local/share/nltk_data
+
+# The engine's own LICENSE travels with the /opt/index-tts tree above; these
+# are the repo's, so a container inspecting what it runs finds them.
+COPY NOTICE LICENSE LICENSE-INDEXTTS /usr/share/doc/vox-tts/
+
+LABEL org.opencontainers.image.title="vox-tts" \
+    org.opencontainers.image.source="https://github.com/brandons209/vox-tts" \
+    org.opencontainers.image.licenses="MIT AND LicenseRef-bilibili-Model-Use-License"
+
+COPY serve/docker/sitecustomize.py /opt/venv/lib/python${PYTHON_VERSION}/site-packages/sitecustomize.py
+
+ENV VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    NLTK_DATA=/usr/local/share/nltk_data \
+    VOX_IDX_ROOT=/opt/index-tts \
+    VOX_IDX_CHECKPOINTS=/opt/index-tts/checkpoints \
+    VOX_MODELS_DIR=/models \
+    VOX_HOST=0.0.0.0 \
+    VOX_PORT=8080
+
+# Load-bearing, not tidiness: `infer_v2_5.py` sets HF_HUB_CACHE to
+# './checkpoints/hf_cache' at import time, so importing it from anywhere else
+# makes the engine re-download w2v-bert instead of using the mounted copy.
+WORKDIR /opt/index-tts
+
+EXPOSE 8080
+
+# Weight loading takes a while on a cold page cache (11 GB of base weights)
+# and /health answers 503 until it finishes.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=600s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:${VOX_PORT}/health || exit 1
+
+CMD ["python", "-m", "vox_serve"]

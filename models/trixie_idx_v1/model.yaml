@@ -1,0 +1,60 @@
+# Serving manifest for the trixie_idx_v1 bundle.
+#
+# Every path is relative to this file's directory, so the bundle is
+# self-contained and can be mounted anywhere.
+
+id: trixie_idx_v1
+backend: indextts
+display_name: Trixie (EN, IndexTTS-2.5 v1)
+default_voice: trixie
+
+# Both stages trained on her own corpus. s2mel carries timbre and cannot be
+# shared with another character.
+#
+# Validation mel bottoms at step 600 (5.0422); the shipped GPT
+# checkpoint is step 2200, chosen by blind listening. See README.
+backend_config:
+  gpt_weights: gpt_e22_s2200.pth
+  s2mel_weights: s2mel_e60_s5500.pth
+
+defaults:
+  lang: EN
+  # Inherited from pinkie_idx_v2 and NOT retested for this speaker. Her measured
+  # pace runs +23.3% over her own corpus baseline, which is a character trait
+  # and not a defect to correct.
+  duration_factor: 1.0
+  text_normalization: true
+  # Inherited. The 40 / 80 / no-target sweep was run once, on Fluttershy.
+  target_text_tokens_per_segment: 40
+  # Hard bound, and what short text uses unchanged.
+  max_text_tokens_per_segment: 120
+  interval_silence: 200
+
+# She has zero Amused lines after collapsing alternate takes, so there is no
+# _amused voice. She also has no Happy,Shouting; of the eight characters only
+# Pinkie and Rainbow Dash have that style at all.
+
+# emo_alpha 0.4 is inherited from Pinkie and was not retested here. Every
+# emotion reference was picked by ear from her own corpus, judged against its
+# dataset style label rather than its transcript.
+voices:
+  trixie:
+    primary: refs/speaker.wav
+
+  trixie_happy:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/happy.wav
+    params:
+      emo_alpha: 0.4
+
+  trixie_neutral:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/neutral.wav
+    params:
+      emo_alpha: 0.4
+
+  trixie_smug:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/smug.wav
+    params:
+      emo_alpha: 0.4

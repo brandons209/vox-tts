@@ -1,0 +1,98 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vox-train"
+version = "0.1.0"
+description = "Dataset preparation, fine-tuning, and evaluation for IndexTTS voice models"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "brandons209" }]
+readme = "README.md"
+classifiers = [
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+  "vox-serve",
+  "numpy",
+  "soundfile>=0.12",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# `vox-prep` and `vox-corpus-prep`: decoding, trimming, resampling, loudness.
+prep = ["librosa>=0.10", "pyloudnorm"]
+# Re-transcribing over-length clips in `vox-prep`, and the gate's word error
+# rate in `vox-idx-eval`, which also loudness-matches before it scores.
+# PyAV 19 dropped the `metadata_errors` keyword faster-whisper 1.2.1 passes to
+# `av.open`, so every transcription raises TypeError.
+asr = ["faster-whisper", "av<19", "pyloudnorm"]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+
+[project.urls]
+Homepage = "https://github.com/brandons209/vox-tts"
+Repository = "https://github.com/brandons209/vox-tts"
+
+[project.scripts]
+vox-corpus-prep = "vox_train.corpus_prep:main"
+vox-prep = "vox_train.dataset_prep:main"
+vox-idx-prep = "vox_train.idx_prep:main"
+vox-idx-finetune = "vox_train.idx_finetune:main"
+vox-idx-eval = "vox_train.idx_eval:main"
+vox-pick-refs = "vox_train.pick_refs:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vox_train"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+  "--cov=vox_train",
+  "--cov-report=term-missing",
+  "--cov-fail-under=80",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src/vox_train"]
+# Needs CUDA, torch and the IndexTTS checkout; runs under the engine's own venv
+# on the GPU box, not here. The pure logic it depends on is in idx_rows.py.
+omit = ["*/vox_train/idx/*"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src/vox_train"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = [
+  "soundfile.*",
+  "torch.*",
+  "torchaudio.*",
+  "faster_whisper.*",
+  "librosa.*",
+  "pyloudnorm.*",
+  "ctranslate2.*",
+  # The IndexTTS engine and its deps live in a separate venv on the GPU box.
+  "indextts.*",
+  "omegaconf.*",
+  "transformers.*",
+]
+ignore_missing_imports = true

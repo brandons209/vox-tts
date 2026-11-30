@@ -1,0 +1,62 @@
+# Serving manifest for the starlight_idx_v1 bundle.
+#
+# Every path is relative to this file's directory, so the bundle is
+# self-contained and can be mounted anywhere.
+
+id: starlight_idx_v1
+backend: indextts
+display_name: Starlight Glimmer (EN, IndexTTS-2.5 v1)
+default_voice: starlight
+
+# Both stages trained on her own corpus. s2mel carries timbre and cannot be
+# shared with another character.
+#
+# Validation mel bottoms at step 450 (5.1583); the shipped GPT
+# checkpoint is step 2200, chosen by blind listening. See README.
+backend_config:
+  gpt_weights: gpt_e20_s2200.pth
+  s2mel_weights: s2mel_e16_s2000.pth
+
+defaults:
+  lang: EN
+  # Inherited from pinkie_idx_v2 and NOT retested for this speaker. Her measured
+  # pace runs +11.6% over her own corpus baseline, which is a character trait
+  # and not a defect to correct.
+  duration_factor: 1.0
+  text_normalization: true
+  # Inherited. The 40 / 80 / no-target sweep was run once, on Fluttershy.
+  target_text_tokens_per_segment: 40
+  # Hard bound, and what short text uses unchanged.
+  max_text_tokens_per_segment: 120
+  interval_silence: 200
+
+# emo_alpha 0.4 is inherited from Pinkie and was not retested here. Every
+# emotion reference was picked by ear from her own corpus, judged against its
+# dataset style label rather than its transcript.
+voices:
+  starlight:
+    primary: refs/speaker.wav
+
+  starlight_happy:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/happy.wav
+    params:
+      emo_alpha: 0.4
+
+  starlight_neutral:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/neutral.wav
+    params:
+      emo_alpha: 0.4
+
+  starlight_smug:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/smug.wav
+    params:
+      emo_alpha: 0.4
+
+  starlight_amused:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/amused.wav
+    params:
+      emo_alpha: 0.4

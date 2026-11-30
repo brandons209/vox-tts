@@ -1,0 +1,37 @@
+# Run from this directory:
+#   cp .env.example .env        # set VOX_API_KEYS at least
+#   docker compose run --rm vox-tts vox-serve fetch
+#   docker compose up -d
+#
+# `fetch` downloads the IndexTTS base weights (~11 GB) into the checkpoints
+# volume once. Machine-specific settings (extra ports, paths, GPUs) belong in a
+# docker-compose.override.yaml next to this file. Compose merges it in only when
+# run from here without -f.
+
+services:
+  vox-tts:
+    image: ghcr.io/brandons209/vox-tts:${VOX_IMAGE_TAG:-latest}
+    build:
+      # The repo root, so the Dockerfile can COPY serve/. See .dockerignore.
+      context: ..
+      dockerfile: serve/Dockerfile.indextts
+    restart: unless-stopped
+    ports:
+      - "${VOX_HOST_PORT:-8080}:8080"
+    env_file:
+      - .env
+    volumes:
+      # Model bundles: manifests, reference audio and fine-tuned checkpoints.
+      - ${VOX_MODELS_HOST_DIR:-../models}:/models:ro
+      # IndexTTS base weights. Writable so `vox-serve fetch` can fill it; the
+      # server itself only reads.
+      - ${VOX_IDX_CHECKPOINTS_HOST_DIR:-../checkpoints}:/opt/index-tts/checkpoints
+    deploy:
+      resources:
+        reservations:
+          devices:
+            # Every GPU is visible to the container; VOX_WORKERS picks which
+            # ones run a worker.
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

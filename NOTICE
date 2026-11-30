@@ -1,0 +1,38 @@
+vox-tts
+Copyright (c) 2026 brandons209
+
+The code in this repository (serve/, train/) is released under the MIT License;
+see LICENSE.
+
+IndexTTS
+--------
+The Docker image built from serve/Dockerfile.indextts contains the IndexTTS code
+from https://github.com/index-tts/index-tts at commit 4f8792f. IndexTTS, code
+and weights both, is "bilibili indextts2" under the bilibili Model Use License
+Agreement, reproduced in LICENSE-INDEXTTS. The base weights are not part of this
+repository or the image; they are downloaded from
+https://huggingface.co/IndexTeam/IndexTTS-2.5 under the same agreement.
+
+The voice bundles under models/ and their fine-tuned checkpoints are Derivative
+Works of bilibili indextts2. As that agreement requires:
+
+  Any modifications made to the original model in this Derivative Work are not
+  endorsed, warranted, or guaranteed by the original right-holder of the
+  original model, and the original right-holder disclaims all liability related
+  to this Derivative Work.
+
+Anyone who uses or redistributes the image, the bundles or their checkpoints
+is bound by the bilibili Model Use License Agreement, including its use
+restrictions (section 4) and its threshold for large operators (section 2.2).
+
+Voice bundles
+-------------
+The bundles under models/ imitate characters from My Little Pony: Friendship is
+Magic. They are provided for educational and research purposes only. My Little
+Pony and its characters are trademarks and copyrights of Hasbro, Inc. This
+project is not affiliated with, endorsed by, or sponsored by Hasbro. The
+reference clips and the training audio come from the show via the community
+Pony Preservation Project's pony-speech dataset
+(https://huggingface.co/datasets/synthbot/pony-speech); no rights in that
+material are claimed or granted here. Do not use these voices to deceive, to
+impersonate a real person, or for commercial purposes.

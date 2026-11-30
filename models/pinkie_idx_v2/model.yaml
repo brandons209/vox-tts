@@ -1,0 +1,83 @@
+# Serving manifest for the pinkie_idx_v2 bundle.
+#
+# Every path is relative to this file's directory, so the bundle is
+# self-contained and can be mounted anywhere. The defaults below are the ones
+# blind listening preferred on every line it decided. Changing them invalidates
+# that result.
+
+id: pinkie_idx_v2
+backend: indextts
+display_name: Pinkie Pie (EN, IndexTTS-2.5 v2)
+default_voice: pinkie
+
+# The GPT stage is trained with two things a raw fine-tune lacks:
+#
+# 1. Tokenisation that matches inference. Transcripts are lowercased and
+#    normalised before tokenising, as inference does; on raw transcripts 1,786
+#    of 1,962 rows (91%) carry token ids inference can never emit.
+# 2. A long-form curriculum. 1,137 synthetic rows joining consecutive corpus
+#    clips, reaching 125 text tokens against the corpus ceiling of 39.
+#
+# s2mel maps semantic codes to mel and never reads text ids, so neither applies
+# to it. A 1e-4 learning rate scored worse on validation (0.6263 against this
+# checkpoint's 0.6151).
+backend_config:
+  gpt_weights: gpt_e03_s1125.pth
+  s2mel_weights: s2mel_e28_s6524.pth
+
+defaults:
+  lang: EN
+  # A pace sweep on the one line that has never rendered well found
+  # that slowing delivery makes it sound less like the character, who talks
+  # fast. Pace is not a defect here.
+  duration_factor: 1.0
+  text_normalization: true
+  # The curriculum made the model much less sensitive to a single long pass:
+  # removing segmentation costs this checkpoint +5% word error rate, against
+  # +31% for one trained without the two corrections above. Listening still
+  # preferred segmented on 6 of 10 long lines against 3.
+  #
+  # A target rather than a cap: the splitter is greedy, so a fixed cap bounds
+  # the shape without controlling it. The backend searches for the cap that
+  # evens the segments out, which on these lines lands between 31 and 38.
+  target_text_tokens_per_segment: 40
+  # Hard bound, and what short text uses unchanged.
+  max_text_tokens_per_segment: 120
+  interval_silence: 200
+
+# One persona; the rest add an emotion reference. alpha 0.4 comes from an
+# emotion sweep and nothing here retested it. They remain a per-line option
+# rather than a better default.
+voices:
+  pinkie:
+    primary: refs/speaker.wav
+
+  pinkie_happy:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/happy.wav
+    params:
+      emo_alpha: 0.4
+
+  pinkie_amused:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/amused.wav
+    params:
+      emo_alpha: 0.4
+
+  pinkie_excited:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/excited.wav
+    params:
+      emo_alpha: 0.4
+
+  pinkie_neutral:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/neutral.wav
+    params:
+      emo_alpha: 0.4
+
+  pinkie_smug:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/smug.wav
+    params:
+      emo_alpha: 0.4

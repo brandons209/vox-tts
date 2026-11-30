@@ -1,0 +1,73 @@
+# Serving manifest for the fluttershy_idx_v1 bundle.
+#
+# Every path is relative to this file's directory, so the bundle is
+# self-contained and can be mounted anywhere.
+
+id: fluttershy_idx_v1
+backend: indextts
+display_name: Fluttershy (EN, IndexTTS-2.5 v1)
+default_voice: fluttershy
+
+# Both stages trained on her own corpus. s2mel cannot be shared with Pinkie: it
+# maps semantic codes to mel and so decides timbre, whereas the GPT decides only
+# timing and prosody. Reusing Pinkie's s2mel here would give Fluttershy's pacing
+# in Pinkie's voice.
+#
+# The GPT checkpoint is NOT the one with the lowest validation loss, and that is
+# deliberate. Validation mel loss bottoms at step 600 (4.9484) and rises
+# monotonically to 5.1091 by step 1950; this checkpoint sits at 5.0941, twelfth
+# of fifteen. Blind listening put it first anyway. See README.
+backend_config:
+  gpt_weights: gpt_e10_s1650.pth
+  s2mel_weights: s2mel_e32_s6500.pth
+
+defaults:
+  lang: EN
+  # Inherited from pinkie_idx_v2 and NOT retested for this speaker. Her measured
+  # pace runs +8% over her own corpus baseline, which is a character trait and
+  # not a defect to correct: slowing a voice toward its own corpus average has
+  # been tried, and listening rejected it.
+  duration_factor: 1.0
+  text_normalization: true
+  # Retested for this speaker, unlike the rest of this block, and it survived.
+  # A sweep of 40 / 80 / no-target on three long lines had the model, reference
+  # and seed fixed: 40 won two lines of three. It also gets the first chunk to a
+  # streaming client soonest and keeps each generation nearest the 41-token
+  # ceiling of the training corpus, so it stands on three grounds rather than
+  # inertia.
+  target_text_tokens_per_segment: 40
+  # Hard bound, and what short text uses unchanged.
+  max_text_tokens_per_segment: 120
+  interval_silence: 200
+
+# Four voices, against Pinkie's six. `Smug` and `Happy,Shouting` are absent by
+# decision, not omission: after collapsing alternate takes of the same line she
+# has four distinct Smug lines, none of which sound smug, and zero
+# Happy,Shouting. A bundle must not advertise a voice backed by a bad reference.
+#
+# emo_alpha 0.4 is inherited from Pinkie and was not retested here. The
+# references were picked by ear from her own corpus.
+voices:
+  fluttershy:
+    primary: refs/speaker.wav
+
+  fluttershy_happy:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/happy.wav
+    params:
+      emo_alpha: 0.4
+
+  fluttershy_neutral:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/neutral.wav
+    params:
+      emo_alpha: 0.4
+
+  # The thinnest of the three. Her Amused pool is four distinct lines and this
+  # is 3.75 s, where the other two references are over 7 s; the emotion encoder
+  # has correspondingly less prosody to read.
+  fluttershy_amused:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/amused.wav
+    params:
+      emo_alpha: 0.4

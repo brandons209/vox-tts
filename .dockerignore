@@ -1,0 +1,32 @@
+# The build context is the repo root, but the image needs only serve/.
+# Everything below either belongs in a bind mount or has no business being
+# sent to the daemon.
+
+.git
+.github
+**/.venv
+data
+docs
+train
+scripts
+models
+examples
+checkpoints
+
+# Weight blobs, wherever they turn up.
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+*.index
+
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
+**/*.egg-info
+
+serve/.env

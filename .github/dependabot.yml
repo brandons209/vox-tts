@@ -1,0 +1,8 @@
+# Actions only. torch, IndexTTS and the Python dependencies are pinned on
+# purpose and move when a release is re-tested, not on a schedule.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

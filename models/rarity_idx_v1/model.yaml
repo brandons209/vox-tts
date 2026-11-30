@@ -1,0 +1,81 @@
+# Serving manifest for the rarity_idx_v1 bundle.
+#
+# Every path is relative to this file's directory, so the bundle is
+# self-contained and can be mounted anywhere.
+
+id: rarity_idx_v1
+backend: indextts
+display_name: Rarity (EN, IndexTTS-2.5 v1)
+default_voice: rarity
+
+# Both stages trained on her own corpus: 2,050 clean clips, 86.6 minutes. s2mel
+# carries timbre and cannot be shared with another character.
+#
+# The GPT checkpoint is not the lowest-validation one either. Validation mel
+# bottoms at step 750 (5.3635) and rises to 5.4480 by step 2200. Blind listening
+# could not separate step 1800 from step 2200 on any of three long lines (each
+# was better in different parts of the same line), while step 1500 was chosen on
+# none. This is 1800, taken on a coin flip between the two that tied. See README.
+backend_config:
+  gpt_weights: gpt_e09_s1800.pth
+  s2mel_weights: s2mel_e25_s6000.pth
+
+defaults:
+  lang: EN
+  # Inherited from pinkie_idx_v2 and NOT retested for this speaker. Her measured
+  # pace runs +18% over her own corpus baseline, which is a character trait and
+  # not a defect to correct.
+  duration_factor: 1.0
+  text_normalization: true
+  # Inherited. The 40 / 80 / no-target sweep was run once, on Fluttershy, and 40
+  # won; it was not re-run here.
+  target_text_tokens_per_segment: 40
+  # Hard bound, and what short text uses unchanged.
+  max_text_tokens_per_segment: 120
+  interval_silence: 200
+
+# Five voices. She has zero `Happy,Shouting` in the corpus, so there is no
+# `_excited` voice for her at any point; of the eight characters only Pinkie and
+# Rainbow Dash have that style.
+#
+# `refs/emo/neutral.wav` is byte-identical to `refs/speaker.wav`. The speaker
+# reference is drawn from `Neutral` clips by construction, so the base voice of
+# every bundle is already a neutral reading; the only thing `_neutral` ever adds
+# is a second Neutral clip at alpha 0.4. Here the same clip topped both the
+# 3-10 s speaker window and the 2-8 s emotion window, which makes that identity
+# explicit rather than approximate. Kept deliberately, and the voice list stays
+# uniform across characters.
+#
+# Her `Amused` reference is 3.2 s, the shortest in any bundle, against a pool of
+# eight distinct lines. The emotion encoder has correspondingly less prosody to
+# read from it.
+#
+# emo_alpha 0.4 is inherited from Pinkie and was not retested here. Every
+# reference was judged against its dataset style label, not its transcript.
+voices:
+  rarity:
+    primary: refs/speaker.wav
+
+  rarity_happy:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/happy.wav
+    params:
+      emo_alpha: 0.4
+
+  rarity_neutral:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/neutral.wav
+    params:
+      emo_alpha: 0.4
+
+  rarity_smug:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/smug.wav
+    params:
+      emo_alpha: 0.4
+
+  rarity_amused:
+    primary: refs/speaker.wav
+    emo_ref: refs/emo/amused.wav
+    params:
+      emo_alpha: 0.4

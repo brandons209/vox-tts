@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vox-serve"
+version = "0.1.0"
+description = "OpenAI-compatible TTS serving layer for local voice models"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "brandons209" }]
+readme = "README.md"
+classifiers = [
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+# numpy is here rather than only in the extras because the worker child imports
+# it at module scope, and a per-engine virtualenv installs vox-serve bare.
+dependencies = ["numpy", "PyYAML>=6.0"]
+
+[project.optional-dependencies]
+# The web service. Kept out of the base install so vox-train can read a model
+# manifest without pulling in a web server.
+api = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "pydantic>=2.6",
+  "pydantic-settings>=2.2",
+  "anyio>=4.0",
+  "numpy",
+  "soundfile>=0.12",
+]
+# The IndexTTS-2.5 backend. torch is deliberately absent: it is installed from
+# the CUDA wheel index in the Dockerfile, and pinning it here would fight that.
+# The engine checkout supplies transformers, tiktoken and the rest from its own
+# pinned lockfile.
+indextts = ["huggingface-hub>=0.23", "numpy", "soundfile>=0.12"]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "pytest-asyncio>=0.23",
+  "httpx>=0.27",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "types-PyYAML",
+]
+
+[project.urls]
+Homepage = "https://github.com/brandons209/vox-tts"
+Repository = "https://github.com/brandons209/vox-tts"
+
+[project.scripts]
+vox-serve = "vox_serve.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vox_serve"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = [
+  "--cov=vox_serve",
+  "--cov-report=term-missing",
+  "--cov-fail-under=80",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src/vox_serve"]
+# Needs CUDA and the IndexTTS checkout; exercised on the GPU box, not here.
+omit = ["*/backends/indextts.py"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/vox_serve"]
+
+[[tool.mypy.overrides]]
+module = ["soundfile.*", "torch.*", "torchaudio.*", "indextts.*", "huggingface_hub.*"]
+ignore_missing_imports = true

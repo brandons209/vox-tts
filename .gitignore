@@ -1,0 +1,29 @@
+# Audio corpora and generated output
+data/
+raw-audio/
+# IndexTTS base weights fetched by `vox-serve fetch`
+checkpoints/
+
+# Model weights
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+*.index
+
+# Local editor/tool state
+.claude/settings.local.json
+serve/.env
+serve/docker-compose.override.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+.mypy_cache/
+.ruff_cache/
